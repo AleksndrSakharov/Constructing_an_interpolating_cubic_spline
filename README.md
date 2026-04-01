@@ -1,1 +1,1 @@
-# Constructing_an_interpolating_-ubic_spline
+# Constructing_an_interpolating_cubic_spline
