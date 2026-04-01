@@ -1,0 +1,11 @@
+{
+  "testSegments": 4,
+  "baseSegments": 16,
+  "controlMultiplier": 20,
+  "tolerance": 1e-6,
+  "convergenceSegments": [8, 16, 32, 64, 128, 256],
+  "searchStartSegments": 8,
+  "searchMultiplier": 2,
+  "searchMaxSegments": 4096,
+  "includeSecondDerivative": true
+}

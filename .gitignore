@@ -1,0 +1,6 @@
+build/
+build_local/
+output/
+output_quick/
+ui/__pycache__/
+*.pyc
