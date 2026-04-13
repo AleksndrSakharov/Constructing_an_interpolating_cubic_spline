@@ -306,7 +306,7 @@ class LabUI(tk.Tk):
         candidates = [
             self.project_root / "build" / "Release" / "spline_solver.exe",
             self.project_root / "build" / "Debug" / "spline_solver.exe",
-            self.project_root / "build" / "spline_solver.exe",
+            self.project_root / "build" / "spline_solver",
         ]
         for candidate in candidates:
             if candidate.exists():
@@ -1039,7 +1039,7 @@ class LabUI(tk.Tk):
         x = [row["x"] for row in case["comparisonRows"]]
         f = [row["f"] for row in case["comparisonRows"]]
         s = [row["s"] for row in case["comparisonRows"]]
-        fig, ax = plt.subplots(num="Функция и сплайн", figsize=(9.8, 5.8))
+        fig, ax = plt.subplots(num="Функция и сплайн", figsize=(9.8, 5.8), clear=True)
         ax.plot(x, f, label="Функция F(x)", linewidth=2, color="#3b82f6")
         ax.plot(x, s, label="Сплайн S(x)", linestyle="--", color="#f97316")
         ax.set_title(case["title"])
@@ -1058,7 +1058,7 @@ class LabUI(tk.Tk):
             return
         rows = case["comparisonRows"]
         x = [row["x"] for row in rows]
-        fig, axes = plt.subplots(2, 1, num="Производные", figsize=(9.8, 7.2), sharex=True)
+        fig, axes = plt.subplots(2, 1, num="Производные", figsize=(9.8, 7.2), sharex=True, clear=True)
         axes[0].plot(x, [row["fPrime"] for row in rows], label="F'(x)", color="#0d9488")
         axes[0].plot(x, [row["sPrime"] for row in rows], label="S'(x)", linestyle="--", color="#8b5cf6")
         axes[0].set_ylabel("Первая производная")
@@ -1082,7 +1082,7 @@ class LabUI(tk.Tk):
             return
         rows = case["comparisonRows"]
         x = [row["x"] for row in rows]
-        fig, axes = plt.subplots(3, 1, num="Погрешности", figsize=(10, 8), sharex=True)
+        fig, axes = plt.subplots(3, 1, num="Погрешности", figsize=(10, 8), sharex=True, clear=True)
         axes[0].plot(x, [row["diff"] for row in rows], color="#d97706")
         axes[0].set_ylabel("F - S")
         axes[1].plot(x, [row["diffPrime"] for row in rows], color="#2563eb")
@@ -1102,7 +1102,7 @@ class LabUI(tk.Tk):
         study = self.result_data[key]
         rows = study["rows"]
         n = [row["n"] for row in rows]
-        fig, ax = plt.subplots(num="Сходимость", figsize=(9.5, 5.8))
+        fig, ax = plt.subplots(num="Сходимость", figsize=(9.5, 5.8), clear=True)
         ax.loglog(n, [row["functionError"] for row in rows], marker="o", label="max |F - S|", color="#3b82f6")
         ax.loglog(n, [row["firstDerivativeError"] for row in rows], marker="o", label="max |F' - S'|", color="#10b981")
         ax.loglog(n, [row["secondDerivativeError"] for row in rows], marker="o", label="max |F'' - S''|", color="#ef4444")
