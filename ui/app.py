@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import tkinter as tk
+import tkinter.font as tkfont
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
@@ -64,6 +65,7 @@ class RoundedButton(tk.Canvas):
         fg_color="white",
         hover_color="#2563eb",
         corner_radius=18,
+        font=None,
     ):
         try:
             parent_bg = parent["background"]
@@ -78,9 +80,10 @@ class RoundedButton(tk.Canvas):
         self.fg_color = fg_color
         self.hover_color = hover_color
         self.corner_radius = corner_radius
+        self.font = font or ("Segoe UI", 9, "bold")
 
         self.rect_id = self._draw_rounded_rect(0, 0, width, height, corner_radius, bg_color)
-        self.text_id = self.create_text(width / 2, height / 2, text=text, fill=fg_color, font=("Segoe UI", 9, "bold"))
+        self.text_id = self.create_text(width / 2, height / 2, text=text, fill=fg_color, font=self.font)
 
         self.bind("<Enter>", self._on_enter)
         self.bind("<Leave>", self._on_leave)
@@ -110,7 +113,7 @@ class RoundedButton(tk.Canvas):
         self.delete(self.rect_id)
         self.delete(self.text_id)
         self.rect_id = self._draw_rounded_rect(0, 0, width, height, self.corner_radius, self.bg_color)
-        self.text_id = self.create_text(width / 2, height / 2, text=self.text, fill=self.fg_color, font=("Segoe UI", 9, "bold"))
+        self.text_id = self.create_text(width / 2, height / 2, text=self.text, fill=self.fg_color, font=self.font)
 
     def _on_enter(self, _event):
         self.itemconfig(self.rect_id, fill=self.hover_color, outline=self.hover_color)
@@ -255,52 +258,105 @@ class LabUI(tk.Tk):
         self.case_entries: list[dict] = []
         self.dataset_var = tk.StringVar()
         self.current_table_mode = "comparison"
+        self.text_scale_var = tk.DoubleVar(value=100.0)
+        self.text_scale_label_var = tk.StringVar(value="100%")
+        self.style = ttk.Style(self)
 
+        self._init_fonts()
         self._configure_style()
         self._build_ui()
         self._load_input_file(self.default_input, show_message=False)
 
+    def _init_fonts(self) -> None:
+        self.font_specs = {
+            "header": {"family": "Segoe UI", "size": 20, "weight": "bold"},
+            "subheader": {"family": "Segoe UI", "size": 10},
+            "label": {"family": "Segoe UI", "size": 9, "weight": "bold"},
+            "section": {"family": "Segoe UI", "size": 10, "weight": "bold"},
+            "card_title": {"family": "Segoe UI", "size": 12, "weight": "bold"},
+            "body": {"family": "Segoe UI", "size": 10},
+            "button": {"family": "Segoe UI", "size": 9, "weight": "bold"},
+            "mono": {"family": "Consolas", "size": 10},
+            "table": {"family": "Consolas", "size": 9},
+            "table_heading": {"family": "Segoe UI", "size": 9, "weight": "bold"},
+        }
+        self.fonts = {
+            name: tkfont.Font(root=self, **spec)
+            for name, spec in self.font_specs.items()
+        }
+
+    def _scaled_size(self, base_size: int) -> int:
+        return max(8, int(round(base_size * self.text_scale_var.get() / 100)))
+
+    def _apply_font_scale(self) -> None:
+        for name, spec in self.font_specs.items():
+            self.fonts[name].configure(size=self._scaled_size(spec["size"]))
+
+        self.text_scale_label_var.set(f"{int(round(self.text_scale_var.get()))}%")
+        plt.rcParams["font.size"] = self.fonts["body"].cget("size")
+        plt.rcParams["axes.titlesize"] = self.fonts["section"].cget("size")
+        plt.rcParams["axes.labelsize"] = self.fonts["body"].cget("size")
+        plt.rcParams["xtick.labelsize"] = self.fonts["body"].cget("size")
+        plt.rcParams["ytick.labelsize"] = self.fonts["body"].cget("size")
+        plt.rcParams["legend.fontsize"] = self.fonts["body"].cget("size")
+        self._refresh_styles()
+
+    def _on_text_scale_changed(self, value: str) -> None:
+        self.text_scale_var.set(max(100.0, min(160.0, round(float(value)))))
+        self._apply_font_scale()
+
     def _configure_style(self) -> None:
         self.configure(bg="#f3f4f6")
 
-        style = ttk.Style(self)
         try:
-            style.theme_use("clam")
+            self.style.theme_use("clam")
         except tk.TclError:
             pass
 
-        style.configure("TFrame", background="#f3f4f6")
-        style.configure("Card.TFrame", background="#ffffff")
-        style.configure("Header.TLabel", font=("Segoe UI", 20, "bold"), background="#f3f4f6", foreground="#111827")
-        style.configure("Subheader.TLabel", font=("Segoe UI", 10), background="#f3f4f6", foreground="#6b7280")
-        style.configure("Field.TLabel", font=("Segoe UI", 9, "bold"), background="#ffffff", foreground="#374151")
-        style.configure("Card.TCheckbutton", background="#ffffff", foreground="#1f2937")
-        style.configure(
+        self._apply_font_scale()
+
+    def _refresh_styles(self) -> None:
+        self.style.configure("TFrame", background="#f3f4f6")
+        self.style.configure("TLabel", background="#f3f4f6", foreground="#111827", font=self.fonts["body"])
+        self.style.configure("TButton", font=self.fonts["body"])
+        self.style.configure("TCheckbutton", font=self.fonts["body"], background="#f3f4f6", foreground="#1f2937")
+        self.style.configure("TLabelframe", background="#f3f4f6")
+        self.style.configure("TLabelframe.Label", background="#f3f4f6", foreground="#374151", font=self.fonts["label"])
+        self.style.configure("TCombobox", font=self.fonts["body"], arrowsize=14)
+        self.style.configure("TNotebook", background="#f3f4f6")
+        self.style.configure("TNotebook.Tab", font=self.fonts["body"], padding=(14, 8))
+        self.style.configure("Card.TFrame", background="#ffffff")
+        self.style.configure("Header.TLabel", font=self.fonts["header"], background="#f3f4f6", foreground="#111827")
+        self.style.configure("Subheader.TLabel", font=self.fonts["subheader"], background="#f3f4f6", foreground="#6b7280")
+        self.style.configure("Field.TLabel", font=self.fonts["label"], background="#ffffff", foreground="#374151")
+        self.style.configure("Card.TCheckbutton", font=self.fonts["body"], background="#ffffff", foreground="#1f2937")
+        self.style.configure(
             "TEntry",
+            font=self.fonts["body"],
             fieldbackground="#f9fafb",
             foreground="#1f2937",
             borderwidth=0,
             relief="flat",
             padding=(10, 8),
         )
-        style.configure(
+        self.style.configure(
             "Treeview",
-            font=("Consolas", 9),
-            rowheight=28,
+            font=self.fonts["table"],
+            rowheight=self.fonts["table"].metrics("linespace") + 12,
             background="#ffffff",
             fieldbackground="#ffffff",
             foreground="#1f2937",
             borderwidth=0,
         )
-        style.configure(
+        self.style.configure(
             "Treeview.Heading",
-            font=("Segoe UI", 9, "bold"),
+            font=self.fonts["table_heading"],
             background="#f3f4f6",
             foreground="#6b7280",
             relief="flat",
             padding=(8, 8),
         )
-        style.map("Treeview.Heading", background=[("active", "#e5e7eb")])
+        self.style.map("Treeview.Heading", background=[("active", "#e5e7eb")])
 
     def _default_solver_path(self) -> Path:
         candidates = [
@@ -682,13 +738,33 @@ class LabUI(tk.Tk):
 
         header = ttk.Frame(shell)
         header.pack(fill=tk.X, anchor="nw", pady=(0, 20))
-        ttk.Label(header, text="Численные методы", style="Subheader.TLabel").pack(anchor="w")
-        ttk.Label(header, text="Лабораторная работа №2", style="Header.TLabel").pack(anchor="w")
+        header_left = ttk.Frame(header)
+        header_left.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        header_right = ttk.Frame(header)
+        header_right.pack(side=tk.RIGHT, anchor="ne")
+
+        ttk.Label(header_left, text="Численные методы", style="Subheader.TLabel").pack(anchor="w")
+        ttk.Label(header_left, text="Лабораторная работа №2", style="Header.TLabel").pack(anchor="w")
         ttk.Label(
-            header,
+            header_left,
             text="Интерполирующие кубические сплайны · Вариант 6 · a = 1, b = pi, f(x) = sin(x + 1) / x",
             style="Subheader.TLabel",
         ).pack(anchor="w", pady=(4, 0))
+
+        ttk.Label(header_right, text="Размер текста", style="Field.TLabel").pack(anchor="e")
+        scale_row = ttk.Frame(header_right)
+        scale_row.pack(anchor="e", pady=(6, 0))
+        ttk.Label(scale_row, text="100%", style="Subheader.TLabel").pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Scale(
+            scale_row,
+            from_=100,
+            to=160,
+            orient=tk.HORIZONTAL,
+            length=170,
+            variable=self.text_scale_var,
+            command=self._on_text_scale_changed,
+        ).pack(side=tk.LEFT)
+        ttk.Label(scale_row, textvariable=self.text_scale_label_var, style="Subheader.TLabel", width=5).pack(side=tk.LEFT, padx=(8, 0))
 
         grid = ttk.Frame(shell)
         grid.pack(fill=tk.BOTH, expand=True)
@@ -714,7 +790,7 @@ class LabUI(tk.Tk):
         card.pack(fill=tk.X)
         inner = card.inner_frame
 
-        ttk.Label(inner, text="Конфигурация и ввод", style="Field.TLabel", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 16))
+        ttk.Label(inner, text="Конфигурация и ввод", style="Field.TLabel", font=self.fonts["card_title"]).pack(anchor="w", pady=(0, 16))
 
         scroll_outer = ttk.Frame(inner, style="Card.TFrame")
         scroll_outer.pack(fill=tk.BOTH, expand=True)
@@ -756,7 +832,7 @@ class LabUI(tk.Tk):
 
         buttons_frame = ttk.Frame(inner, style="Card.TFrame")
         buttons_frame.pack(fill=tk.X, pady=(16, 0))
-        RoundedButton(buttons_frame, text="Запустить расчёт", command=self.run_solver, width=300, bg_color="#3b82f6", hover_color="#2563eb").pack(fill=tk.X, pady=(0, 10))
+        RoundedButton(buttons_frame, text="Запустить расчёт", command=self.run_solver, width=300, bg_color="#3b82f6", hover_color="#2563eb", font=self.fonts["button"]).pack(fill=tk.X, pady=(0, 10))
         RoundedButton(
             buttons_frame,
             text="Загрузить готовый результат",
@@ -765,6 +841,7 @@ class LabUI(tk.Tk):
             bg_color="#e5e7eb",
             fg_color="#1f2937",
             hover_color="#d1d5db",
+            font=self.fonts["button"],
         ).pack(fill=tk.X)
 
     def _build_actions_card(self, parent):
@@ -772,26 +849,26 @@ class LabUI(tk.Tk):
         card.pack(fill=tk.BOTH, expand=True)
         inner = card.inner_frame
 
-        ttk.Label(inner, text="Визуализация", style="Field.TLabel", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 16))
-        RoundedButton(inner, text="Функция и сплайн", command=self.plot_current_function, bg_color="#e5e7eb", fg_color="#1f2937", hover_color="#d1d5db", width=300).pack(fill=tk.X, pady=(0, 10))
-        RoundedButton(inner, text="Производные", command=self.plot_current_derivatives, bg_color="#e5e7eb", fg_color="#1f2937", hover_color="#d1d5db", width=300).pack(fill=tk.X, pady=(0, 10))
-        RoundedButton(inner, text="Погрешности", command=self.plot_current_errors, bg_color="#e5e7eb", fg_color="#1f2937", hover_color="#d1d5db", width=300).pack(fill=tk.X, pady=(0, 10))
-        RoundedButton(inner, text="Сходимость для основной функции", command=lambda: self.plot_convergence("convergenceMain"), bg_color="#e5e7eb", fg_color="#1f2937", hover_color="#d1d5db", width=300).pack(fill=tk.X, pady=(0, 10))
-        RoundedButton(inner, text="Сходимость для осциллирующей функции", command=lambda: self.plot_convergence("convergenceOscillatory"), bg_color="#e5e7eb", fg_color="#1f2937", hover_color="#d1d5db", width=300).pack(fill=tk.X)
+        ttk.Label(inner, text="Визуализация", style="Field.TLabel", font=self.fonts["card_title"]).pack(anchor="w", pady=(0, 16))
+        RoundedButton(inner, text="Функция и сплайн", command=self.plot_current_function, bg_color="#e5e7eb", fg_color="#1f2937", hover_color="#d1d5db", width=300, font=self.fonts["button"]).pack(fill=tk.X, pady=(0, 10))
+        RoundedButton(inner, text="Производные", command=self.plot_current_derivatives, bg_color="#e5e7eb", fg_color="#1f2937", hover_color="#d1d5db", width=300, font=self.fonts["button"]).pack(fill=tk.X, pady=(0, 10))
+        RoundedButton(inner, text="Погрешности", command=self.plot_current_errors, bg_color="#e5e7eb", fg_color="#1f2937", hover_color="#d1d5db", width=300, font=self.fonts["button"]).pack(fill=tk.X, pady=(0, 10))
+        RoundedButton(inner, text="Сходимость для основной функции", command=lambda: self.plot_convergence("convergenceMain"), bg_color="#e5e7eb", fg_color="#1f2937", hover_color="#d1d5db", width=300, font=self.fonts["button"]).pack(fill=tk.X, pady=(0, 10))
+        RoundedButton(inner, text="Сходимость для осциллирующей функции", command=lambda: self.plot_convergence("convergenceOscillatory"), bg_color="#e5e7eb", fg_color="#1f2937", hover_color="#d1d5db", width=300, font=self.fonts["button"]).pack(fill=tk.X)
 
     def _build_summary_card(self, parent):
         card = RoundedFrame(parent, bg_color="#ffffff", corner_radius=16, padding=20, autoresize=False, height=250)
         card.pack(fill=tk.X)
         inner = card.inner_frame
 
-        ttk.Label(inner, text="Сводка результатов", style="Field.TLabel", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 8))
+        ttk.Label(inner, text="Сводка результатов", style="Field.TLabel", font=self.fonts["card_title"]).pack(anchor="w", pady=(0, 8))
         container = ttk.Frame(inner, style="Card.TFrame")
         container.pack(fill=tk.BOTH, expand=True)
 
         scrollbar = CustomScrollbar(container, width=12, bg_color="#ffffff", thumb_color="#d1d5db", thumb_hover_color="#9ca3af")
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y, pady=2)
 
-        self.summary = tk.Text(container, height=10, wrap=tk.WORD, bd=0, padx=0, pady=0, font=("Consolas", 9), background="#ffffff", foreground="#374151", yscrollcommand=scrollbar.set)
+        self.summary = tk.Text(container, height=10, wrap=tk.WORD, bd=0, padx=0, pady=0, font=self.fonts["mono"], background="#ffffff", foreground="#374151", yscrollcommand=scrollbar.set)
         self.summary.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.summary.configure(state=tk.DISABLED)
         scrollbar.command = self.summary.yview
@@ -803,7 +880,7 @@ class LabUI(tk.Tk):
 
         header_frame = ttk.Frame(inner, style="Card.TFrame")
         header_frame.pack(fill=tk.X, pady=(0, 12))
-        self.table_title = ttk.Label(header_frame, text="Таблица сравнения функции и сплайна", style="Field.TLabel", font=("Segoe UI", 12, "bold"))
+        self.table_title = ttk.Label(header_frame, text="Таблица сравнения функции и сплайна", style="Field.TLabel", font=self.fonts["card_title"])
         self.table_title.pack(side=tk.LEFT)
 
         controls_frame = ttk.Frame(header_frame, style="Card.TFrame")
@@ -813,8 +890,8 @@ class LabUI(tk.Tk):
         self.dataset_combo.pack(side=tk.LEFT, padx=(0, 12))
         self.dataset_combo.bind("<<ComboboxSelected>>", lambda _event: self.refresh_current_case())
 
-        RoundedButton(controls_frame, text="Сравнение", command=lambda: self._switch_table_mode("comparison"), width=90, height=28, bg_color="#e5e7eb", fg_color="#374151", hover_color="#d1d5db", corner_radius=14).pack(side=tk.LEFT, padx=(0, 8))
-        RoundedButton(controls_frame, text="Коэффициенты", command=lambda: self._switch_table_mode("coefficients"), width=100, height=28, bg_color="#e5e7eb", fg_color="#374151", hover_color="#d1d5db", corner_radius=14).pack(side=tk.LEFT)
+        RoundedButton(controls_frame, text="Сравнение", command=lambda: self._switch_table_mode("comparison"), width=90, height=28, bg_color="#e5e7eb", fg_color="#374151", hover_color="#d1d5db", corner_radius=14, font=self.fonts["button"]).pack(side=tk.LEFT, padx=(0, 8))
+        RoundedButton(controls_frame, text="Коэффициенты", command=lambda: self._switch_table_mode("coefficients"), width=100, height=28, bg_color="#e5e7eb", fg_color="#374151", hover_color="#d1d5db", corner_radius=14, font=self.fonts["button"]).pack(side=tk.LEFT)
 
         container = ttk.Frame(inner, style="Card.TFrame")
         container.pack(fill=tk.BOTH, expand=True)
@@ -828,11 +905,11 @@ class LabUI(tk.Tk):
         ttk.Label(parent, text=label, style="Field.TLabel").pack(anchor="w", pady=(0, 4))
         container = ttk.Frame(parent, style="Card.TFrame")
         container.pack(fill=tk.X, pady=(0, 12))
-        ttk.Entry(container, textvariable=variable, font=("Segoe UI", 9)).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8))
+        ttk.Entry(container, textvariable=variable, font=self.fonts["body"]).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8))
         ttk.Button(container, text="...", width=3, command=command).pack(side=tk.RIGHT)
 
     def _create_section_title(self, parent, text, top_pad=10):
-        ttk.Label(parent, text=text, style="Field.TLabel", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(top_pad, 8))
+        ttk.Label(parent, text=text, style="Field.TLabel", font=self.fonts["section"]).pack(anchor="w", pady=(top_pad, 8))
 
     def _create_parameter_row(self, parent, label1, var1, label2=None, var2=None):
         row = ttk.Frame(parent, style="Card.TFrame")
@@ -884,28 +961,69 @@ class LabUI(tk.Tk):
             f"Граничные условия: {case['boundaryDescription']}",
             f"Сетка сплайна: n = {summary['n']}",
             f"Контрольная сетка: N = {summary['controlN']}",
-            f"Максимальная погрешность функции: {summary['functionError']['value']:.6e} при x = {summary['functionError']['x']:.6f}",
-            f"Максимальная погрешность первой производной: {summary['firstDerivativeError']['value']:.6e} при x = {summary['firstDerivativeError']['x']:.6f}",
+            f"Максимальная погрешность функции: {self._format_number(summary['functionError']['value'], precision=6, scientific=True)} при x = {self._format_number(summary['functionError']['x'], precision=6)}",
+            f"Максимальная погрешность первой производной: {self._format_number(summary['firstDerivativeError']['value'], precision=6, scientific=True)} при x = {self._format_number(summary['firstDerivativeError']['x'], precision=6)}",
         ]
         if case.get("includeSecondDerivative", True):
             lines.append(
-                f"Максимальная погрешность второй производной: {summary['secondDerivativeError']['value']:.6e} при x = {summary['secondDerivativeError']['x']:.6f}"
+                f"Максимальная погрешность второй производной: {self._format_number(summary['secondDerivativeError']['value'], precision=6, scientific=True)} при x = {self._format_number(summary['secondDerivativeError']['x'], precision=6)}"
             )
         if self.result_data and entry["base"] == "main":
             study = self.result_data["convergenceMain"]
             lines.append(
-                f"Оценка порядка сходимости: p(F)={study['functionOrder']:.3f}, p(F')={study['firstDerivativeOrder']:.3f}, p(F'')={study['secondDerivativeOrder']:.3f}"
+                f"Оценка порядка сходимости: p(F)={self._format_number(study['functionOrder'], precision=3)}, p(F')={self._format_number(study['firstDerivativeOrder'], precision=3)}, p(F'')={self._format_number(study['secondDerivativeOrder'], precision=3)}"
             )
         if self.result_data and entry["base"] == "oscillatory":
             study = self.result_data["convergenceOscillatory"]
             lines.append(
-                f"Оценка порядка сходимости: p(F)={study['functionOrder']:.3f}, p(F')={study['firstDerivativeOrder']:.3f}, p(F'')={study['secondDerivativeOrder']:.3f}"
+                f"Оценка порядка сходимости: p(F)={self._format_number(study['functionOrder'], precision=3)}, p(F')={self._format_number(study['firstDerivativeOrder'], precision=3)}, p(F'')={self._format_number(study['secondDerivativeOrder'], precision=3)}"
             )
+        lines.append("")
+        lines.append("Сплайны на всех отрезках:")
+        lines.extend(self._format_spline_segments(case))
 
         self.summary.configure(state=tk.NORMAL)
         self.summary.delete("1.0", tk.END)
         self.summary.insert(tk.END, "\n".join(lines))
         self.summary.configure(state=tk.DISABLED)
+
+    def _format_spline_segments(self, case: dict) -> list[str]:
+        segments = []
+        for row in case["coefficientRows"]:
+            basis = self._format_shift_basis(row["xRight"])
+            quad = row["c"] / 2.0
+            cubic = row["d"] / 6.0
+            segments.append(
+                f"S_{row['i']}(x) = {self._format_number(row['a'], precision=6, scientific=True)} "
+                f"{self._format_signed_term(row['b'], basis)} "
+                f"{self._format_signed_term(quad, f'{basis}^2')} "
+                f"{self._format_signed_term(cubic, f'{basis}^3')}, "
+                f"x in [{self._format_number(row['xLeft'], precision=6)}, {self._format_number(row['xRight'], precision=6)}]"
+            )
+        return segments
+
+    def _format_signed_term(self, value: float, basis: str) -> str:
+        sign = "+" if value >= 0 else "-"
+        return f"{sign} {self._format_number(abs(value), precision=6, scientific=True)} * {basis}"
+
+    def _format_shift_basis(self, shift: float) -> str:
+        if abs(shift) < 1e-12:
+            return "x"
+        operation = "-" if shift >= 0 else "+"
+        return f"(x {operation} {self._format_number(abs(shift), precision=6)})"
+
+    @staticmethod
+    def _format_number(value: float, *, precision: int = 8, scientific: bool = False) -> str:
+        if abs(value) < 1e-12:
+            return "0"
+
+        if scientific:
+            mantissa, exponent = f"{value:.{precision}e}".split("e")
+            mantissa = mantissa.rstrip("0").rstrip(".")
+            return f"{mantissa}e{int(exponent):+d}"
+
+        text = f"{value:.{precision}f}".rstrip("0").rstrip(".")
+        return text if text != "-0" else "0"
 
     def _switch_table_mode(self, mode: str):
         self.current_table_mode = mode
@@ -930,7 +1048,7 @@ class LabUI(tk.Tk):
             self.table.heading(name, text=title)
             self.table.column(name, width=width, stretch=True)
         for row in case["coefficientRows"]:
-            values = [row["i"]] + [f"{row[key]:.8f}" for key in ["xLeft", "xRight", "a", "b", "c", "d"]]
+            values = [row["i"]] + [self._format_number(row[key]) for key in ["xLeft", "xRight", "a", "b", "c", "d"]]
             self.table.insert("", tk.END, values=values)
 
     def _fill_comp_table(self, case: dict) -> None:
@@ -955,16 +1073,16 @@ class LabUI(tk.Tk):
         for row in case["comparisonRows"]:
             values = [
                 row["j"],
-                f"{row['x']:.8f}",
-                f"{row['f']:.8f}",
-                f"{row['s']:.8f}",
-                f"{row['diff']:.8e}",
-                f"{row['fPrime']:.8f}",
-                f"{row['sPrime']:.8f}",
-                f"{row['diffPrime']:.8e}",
-                f"{row['fSecond']:.8f}",
-                f"{row['sSecond']:.8f}",
-                f"{row['diffSecond']:.8e}",
+                self._format_number(row["x"]),
+                self._format_number(row["f"]),
+                self._format_number(row["s"]),
+                self._format_number(row["diff"], scientific=True),
+                self._format_number(row["fPrime"]),
+                self._format_number(row["sPrime"]),
+                self._format_number(row["diffPrime"], scientific=True),
+                self._format_number(row["fSecond"]),
+                self._format_number(row["sSecond"]),
+                self._format_number(row["diffSecond"], scientific=True),
             ]
             self.table.insert("", tk.END, values=values)
 
